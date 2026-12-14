@@ -55,6 +55,21 @@
   .box b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #1f7a3f; margin-bottom: 4px; }
   .box div { white-space: pre-wrap; word-break: break-word; }
   .budget { display: inline-block; background: #1f7a3f; color: #fff; border-radius: 20px; padding: 6px 14px; font-size: 13px; font-weight: 700; margin-top: 6px; }
+  /* Organiser panel */
+  .admin { margin-top: 22px; border-top: 2px dashed #e2d6c3; padding-top: 16px; text-align: left; }
+  .admin h3 { margin: 0 0 8px; font-size: 16px; color: #1f2a44; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 20px; background: #1f2a44; color: #fff; }
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; margin: 10px 0; }
+  .stat { background: #f6f1e7; border-radius: 10px; padding: 8px; text-align: center; }
+  .stat b { display: block; font-size: 22px; color: #1f2a44; }
+  .stat span { font-size: 11px; color: #666; }
+  .admin details { font-size: 13px; color: #444; margin: 6px 0; }
+  .admin details div { margin-top: 4px; line-height: 1.5; word-break: break-word; }
+  .abtns { display: grid; gap: 8px; margin-top: 10px; }
+  .abtns button { padding: 11px; font-size: 14px; background: #1f2a44; }
+  .abtns button.warn { background: #b3202a; }
+  .abtns button.ghost { background: #fff; color: #1f2a44; border: 1.5px solid #1f2a44; }
+  .admin a { color: #1f7a3f; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -127,6 +142,27 @@
   </div>
 
   <div class="msg" id="msg"></div>
+
+  <!-- Organiser panel (only for the admin email) -->
+  <div id="admin" class="admin hidden">
+    <h3>🛠 Organiser panel <span class="pill" id="aPhase">…</span></h3>
+    <div class="stats">
+      <div class="stat"><b id="aReg">–</b><span>registered</span></div>
+      <div class="stat"><b id="aRolled">–</b><span>rolled</span></div>
+      <div class="stat"><b id="aQuota">–</b><span>emails left today</span></div>
+    </div>
+    <details><summary>Who has registered</summary><div id="aRegList"></div></details>
+    <details id="aNotBox"><summary>Not rolled yet</summary><div id="aNotList"></div></details>
+    <div class="abtns">
+      <button id="aClose" onclick="adm('close')">🔒 Close registration</button>
+      <button id="aReopen" onclick="adm('reopen')">🔓 Reopen registration</button>
+      <button id="aDraw" onclick="adm('draw')">🎲 Run the draw</button>
+      <button id="aRefresh" class="ghost" onclick="loadStatus()">↻ Refresh status</button>
+      <button id="aReset" class="warn" onclick="adm('reset')">🧹 Reset after test</button>
+    </div>
+    <p class="note" style="text-align:left"><a id="aSheet" href="#" target="_blank" rel="noopener">Open admin Sheet</a> · Pairs are never shown here.</p>
+    <div class="msg" id="aMsg"></div>
+  </div>
 </div>
 
 <script>
@@ -184,6 +220,7 @@
       if (!r.ok) return say(r.msg);
       TOKEN = r.token; say('✅ Email verified', true);
       route(r);
+      if (r.isAdmin) { $('admin').classList.remove('hidden'); loadStatus(); }
     }).catch(fail('bOtp', 'Verify'));
   }
 
@@ -210,6 +247,50 @@
     sub('Hi ' + first + '! ' + (s.rolled ? 'Welcome back.' : 'Ready? Roll the dice!'));
     $('bDice').textContent = s.rolled ? '👀 Show my match again' : '🎲 Roll the dice';
     show('sDice');
+  }
+
+  // ---------- Organiser panel ----------
+  const PHASE_LABEL = { REGISTRATION: 'Registration open', CLOSED: 'Registration closed', DRAWN: 'Draw done' };
+  const aSay = (t, ok) => { $('aMsg').textContent = t || ''; $('aMsg').className = 'msg ' + (ok ? 'ok' : 'err'); };
+  function renderStatus(st) {
+    $('aPhase').textContent = PHASE_LABEL[st.phase] || st.phase;
+    $('aReg').textContent = st.registered.length;
+    $('aRolled').textContent = st.phase === 'DRAWN' ? st.rolled.length + '/' + (st.rolled.length + st.notRolled.length) : '–';
+    $('aQuota').textContent = st.quota;
+    $('aRegList').textContent = st.registered.join(', ') || 'Nobody yet';
+    $('aNotList').textContent = st.notRolled.join(', ') || 'Everyone has rolled 🎉';
+    $('aNotBox').classList.toggle('hidden', st.phase !== 'DRAWN');
+    $('aSheet').href = st.sheetUrl;
+    $('aClose').classList.toggle('hidden', st.phase !== 'REGISTRATION');
+    $('aReopen').classList.toggle('hidden', st.phase !== 'CLOSED');
+    $('aDraw').classList.toggle('hidden', st.phase === 'DRAWN');
+  }
+  function loadStatus() {
+    busy('aRefresh', true, 'Loading…');
+    api('adminStatus', TOKEN).then(r => {
+      busy('aRefresh', false, '↻ Refresh status');
+      if (!r.ok) return aSay(r.msg);
+      renderStatus(r.status); aSay('');
+    }).catch(e => { busy('aRefresh', false, '↻ Refresh status'); aSay('Error: ' + e.message); });
+  }
+  const CONFIRM = {
+    close: () => 'Close registration? Nobody new can sign up and nobody can edit their wish.',
+    reopen: () => 'Reopen registration?',
+    draw: () => 'Run the draw for ' + $('aReg').textContent + ' people now?\n\nThis closes registration and opens the dice. It can\'t be reshuffled once anyone rolls.',
+    reset: () => 'RESET: archive ALL current registrations and pairs and start empty?\n\nUse this only after a test run.',
+  };
+  function adm(what) {
+    if (!confirm(CONFIRM[what]())) return;
+    if (what === 'reset' && (prompt('Type RESET to confirm') || '').trim().toUpperCase() !== 'RESET') return aSay('Reset cancelled.');
+    const ids = { close: 'aClose', reopen: 'aReopen', draw: 'aDraw', reset: 'aReset' };
+    const label = $(ids[what]).textContent;
+    busy(ids[what], true, 'Working…'); aSay('');
+    api('adminAction', TOKEN, what).then(r => {
+      busy(ids[what], false, label);
+      if (r.status) renderStatus(r.status);
+      if (r.state) { ST = r.state; route(ST); }
+      aSay(r.msg, r.ok);
+    }).catch(e => { busy(ids[what], false, label); aSay('Error: ' + e.message); });
   }
 
   function showDone() {

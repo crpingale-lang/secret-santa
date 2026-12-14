@@ -120,7 +120,14 @@
   /* ===== Pets, sleigh, music hint ===== */
   .card { margin-top: 64px; }
   .pet { position: absolute; top: -70px; width: 92px; height: 100px; cursor: pointer; z-index: 2; -webkit-tap-highlight-color: transparent; }
-  #santa { left: 6px; } #deer { right: 6px; }
+  #deer { right: 6px; }
+  #santa.roam { position: fixed; top: 0; left: 0; width: 80px; height: 88px; z-index: 35; will-change: transform; }
+  #santa .dir { width: 100%; height: 100%; transition: transform .25s; }
+  #santa.flip .dir { transform: scaleX(-1); }
+  #santa.walking svg { animation: walk .32s ease-in-out infinite alternate; }
+  @keyframes walk { from { transform: translateY(0) rotate(-5deg); } to { transform: translateY(-7px) rotate(5deg); } }
+  #santa.left .bubble { left: auto; right: 78px; transform-origin: 100% 50%; }
+  #santa.left .bubble::after { left: auto; right: -7px; border: 7px solid transparent; border-left-color: #fff; border-right: 0; }
   .pet svg { width: 100%; height: 100%; overflow: visible; animation: idle 3s ease-in-out infinite; transform-origin: 50% 100%; }
   #deer svg { animation-delay: -1.5s; }
   @keyframes idle { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-3px) rotate(-2deg); } }
@@ -135,7 +142,7 @@
   @keyframes talk { from { transform: scaleY(.4); } to { transform: scaleY(1.6); } }
   .ear { animation: ear 5s infinite; transform-box: fill-box; transform-origin: center; }
   @keyframes ear { 0%,90%,100% { transform: rotate(0); } 93% { transform: rotate(-18deg); } 96% { transform: rotate(10deg); } }
-  .bubble { position: absolute; top: 4px; left: 90px; transform: scale(0); transform-origin: 0 50%; width: max-content; max-width: 170px; line-height: 1.25; z-index: 5; background: #fff; color: #b3202a;
+  .bubble { position: absolute; top: 4px; left: 82px; transform: scale(0); transform-origin: 0 50%; width: max-content; max-width: 170px; line-height: 1.25; z-index: 5; background: #fff; color: #b3202a;
             font-weight: 800; font-size: 15px; padding: 7px 12px; border-radius: 14px; box-shadow: 0 6px 16px #0004; transition: transform .25s cubic-bezier(.3,1.6,.5,1); }
   .bubble::after { content: ''; position: absolute; top: 50%; left: -7px; margin-top: -7px; border: 7px solid transparent; border-right-color: #fff; border-left: 0; }
   #deer .bubble { left: auto; right: 90px; transform-origin: 100% 50%; }
@@ -178,11 +185,10 @@
         <g class="legA"><path d="M10 45 L3 58 M30 45 L39 56"/></g><g class="legB"><path d="M13 46 L13 59 M27 46 L27 59"/></g>
         <path d="M4 38 L-2 35"/></g>
     </svg></div></div>
-<div id="musicHint">🎵 Tap anywhere for music</div>
-<div class="card">
-  <div class="pet" id="santa" onclick="petClick('santa')" role="button" aria-label="Santa">
+
+<div class="pet roam" id="santa" onclick="petClick('santa')" role="button" aria-label="Santa">
     <div class="bubble" id="santaSay">Ho ho ho!</div>
-    <svg viewBox="0 0 100 110" aria-hidden="true">
+    <div class="dir"><svg viewBox="0 0 100 110" aria-hidden="true">
       <path d="M16 112 Q18 72 50 69 Q82 72 84 112Z" fill="#d42a2a"/>
       <rect x="46" y="72" width="8" height="40" fill="#fff"/>
       <ellipse cx="20" cy="106" rx="13" ry="7" fill="#d42a2a"/><circle cx="10" cy="106" r="6.5" fill="#1f9d55"/>
@@ -198,7 +204,9 @@
       <circle cx="88" cy="48" r="6.5" fill="#fff"/>
       <rect x="25" y="32" width="50" height="11" rx="5.5" fill="#fff"/>
       <g class="wave"><path d="M74 100 L92 74" stroke="#d42a2a" stroke-width="12" stroke-linecap="round"/><circle cx="93" cy="71" r="6.8" fill="#1f9d55"/></g>
-    </svg></div>
+    </svg></div></div>
+<div id="musicHint">🎵 Tap anywhere for music</div>
+<div class="card">
   <div class="pet" id="deer" onclick="petClick('deer')" role="button" aria-label="Reindeer">
     <div class="bubble" id="deerSay">Jingle! 🔔</div>
     <svg viewBox="0 0 100 110" aria-hidden="true">
@@ -319,64 +327,6 @@
   }
   const $ = id => document.getElementById(id);
 
-  // Jolly "Ho! Ho! Ho!" — formant-synthesised human-like laugh (no speech engine, no audio files).
-  // hoLaugh(ctx, destination, startTime, {pitch}) → returns duration in seconds
-  function hoLaugh(ac, dest, t0, opt) {
-    opt = opt || {};
-    const base = opt.pitch || 98;                         // deep male voice
-    const n = 3, gap = 0.34, dur = 0.27;
-    // noise buffer
-    const nb = ac.createBuffer(1, ac.sampleRate * 1, ac.sampleRate), nd = nb.getChannelData(0);
-    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-    // room: short warm reverb
-    const ir = ac.createBuffer(2, ac.sampleRate * 1.1, ac.sampleRate);
-    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c);
-      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3.2) * 0.6; }
-    const verb = ac.createConvolver(); verb.buffer = ir;
-    const wet = ac.createGain(); wet.gain.value = 0.22; verb.connect(wet); wet.connect(dest);
-    const out = ac.createGain(); out.gain.value = 1.0; out.connect(dest); out.connect(verb);
-    // chest warmth + de-harsh
-    const chest = ac.createBiquadFilter(); chest.type = 'lowshelf'; chest.frequency.value = 180; chest.gain.value = 6;
-    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200; lp.Q.value = 0.5;
-    chest.connect(lp); lp.connect(out);
-  
-    for (let k = 0; k < n; k++) {
-      const t = t0 + k * gap, f0 = base * (1.12 - k * 0.07);   // each "ho" a little lower
-      // --- voiced source: sawtooth + vibrato + slight pitch drop
-      const src = ac.createOscillator(); src.type = 'sawtooth';
-      src.frequency.setValueAtTime(f0 * 1.06, t);
-      src.frequency.exponentialRampToValueAtTime(f0, t + 0.07);
-      src.frequency.exponentialRampToValueAtTime(f0 * 0.86, t + dur);
-      const vib = ac.createOscillator(), vibG = ac.createGain(); vib.frequency.value = 5.8; vibG.gain.value = f0 * 0.025;
-      vib.connect(vibG); vibG.connect(src.frequency);
-      const vEnv = ac.createGain(); vEnv.gain.setValueAtTime(0.0001, t);
-      vEnv.gain.setValueAtTime(0.0001, t + 0.045);                 // "h" first, voice after
-      vEnv.gain.exponentialRampToValueAtTime(0.9, t + 0.085);
-      vEnv.gain.setValueAtTime(0.9, t + dur - 0.08);
-      vEnv.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.04);
-      src.connect(vEnv);
-      // --- breathy "h" + breath through the voice
-      const ns = ac.createBufferSource(); ns.buffer = nb; ns.loop = true;
-      const nEnv = ac.createGain(); nEnv.gain.setValueAtTime(0.0001, t);
-      nEnv.gain.exponentialRampToValueAtTime(0.55, t + 0.02);
-      nEnv.gain.exponentialRampToValueAtTime(0.06, t + 0.09);
-      nEnv.gain.setValueAtTime(0.06, t + dur - 0.06);
-      nEnv.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.03);
-      ns.connect(nEnv);
-      // --- "OH" vowel formants (gliding slightly toward "oo")
-      const F = [[520, 450, 7, 1.0], [880, 780, 9, 0.55], [2500, 2400, 12, 0.14], [3300, 3200, 14, 0.06]];
-      F.forEach(([a, b, q, g]) => {
-        const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q;
-        bp.frequency.setValueAtTime(a, t); bp.frequency.linearRampToValueAtTime(b, t + dur);
-        const gg = ac.createGain(); gg.gain.value = g * 2.2;
-        vEnv.connect(bp); nEnv.connect(bp); bp.connect(gg); gg.connect(chest);
-      });
-      src.start(t); src.stop(t + dur + 0.1); vib.start(t); vib.stop(t + dur + 0.1);
-      ns.start(t, Math.random() * 0.5); ns.stop(t + dur + 0.1);
-    }
-    return (n - 1) * gap + dur + 0.5;
-  }
-
   /* ================= SOUND (Web Audio, synthesised — no files) =================
      Two buses: effects (loud) and music (soft, ducks under effects). Mode: 0 all on, 1 effects only, 2 off. */
   const SFX = (() => {
@@ -412,15 +362,20 @@
     const bell = (f, t, peak = .22, dur = 1.2, bus) => { [1, 2.76, 5.4, 8.9].forEach((m, i) => tone(f * m, t, dur / (i + 1), 'sine', peak / (i + 1.5), .005, bus)); };
     const sleigh = (t, n = 8, gap = .07, peak = .3, bus) => { for (let i = 0; i < n; i++) hit(t + i * gap + Math.random() * .02, .09, peak, 'bandpass', 7000 + Math.random() * 2000, 2, bus); };
     const F = n => 440 * Math.pow(2, (n - 69) / 12);   // MIDI → Hz
-    const M = { C3: 48, D3: 50, F3: 53, G3: 55, A3: 57, B3: 59, C4: 60, C5: 72, D5: 74, E5: 76, F5: 77, G5: 79 };
+    const M = { C3: 48, D3: 50, F3: 53, G3: 55, A3: 57, B3: 59, C4: 60, G4: 67, A4: 69, B4: 71, C5: 72, D5: 74, E5: 76, F5: 77, G5: 79, A5: 81 };
 
-    /* ---- Background music: "Jingle Bells" chorus (James Lord Pierpont, 1857 — public domain) ---- */
+    /* ---- Background music: "Jingle Bells" — full verse + chorus (James Lord Pierpont, 1857 — public domain) ---- */
     const A1 = [['E5',1],['E5',1],['E5',2],['E5',1],['E5',1],['E5',2],['E5',1],['G5',1],['C5',1.5],['D5',.5],['E5',4]];
-    const MEL = [...A1, ['F5',1],['F5',1],['F5',1.5],['F5',.5],['F5',1],['E5',1],['E5',1],['E5',.5],['E5',.5],['E5',1],['D5',1],['D5',1],['E5',1],['D5',2],['G5',2],
+    const VERSE = [['G4',1],['E5',1],['D5',1],['C5',1], ['G4',3],['G4',.5],['G4',.5], ['G4',1],['E5',1],['D5',1],['C5',1], ['A4',4],
+                   ['A4',1],['F5',1],['E5',1],['D5',1], ['B4',4], ['G5',1],['G5',1],['F5',1],['D5',1], ['E5',4],
+                   ['G4',1],['E5',1],['D5',1],['C5',1], ['G4',4], ['G4',1],['E5',1],['D5',1],['C5',1], ['A4',3],['A4',1],
+                   ['A4',1],['F5',1],['E5',1],['D5',1], ['G5',1],['G5',1],['G5',1],['G5',1], ['A5',1],['G5',1],['F5',1],['D5',1], ['C5',2],['G5',2]];
+    const MEL = [...VERSE, ...A1, ['F5',1],['F5',1],['F5',1.5],['F5',.5],['F5',1],['E5',1],['E5',1],['E5',.5],['E5',.5],['E5',1],['D5',1],['D5',1],['E5',1],['D5',2],['G5',2],
                  ...A1, ['F5',1],['F5',1],['F5',1],['F5',1],['F5',1],['E5',1],['E5',1],['E5',.5],['E5',.5],['G5',1],['G5',1],['F5',1],['D5',1],['C5',4]];
-    const CH = ['C','C','C','C','F','C','D','G', 'C','C','C','C','F','C','G','C'];   // one chord per bar (4 beats)
+    const CH = ['C','C','C','F','F','G','G','C', 'C','C','C','F','F','G','G','C',      // verse
+                'C','C','C','C','F','C','D','G', 'C','C','C','C','F','C','G','C'];     // chorus — one chord per bar
     const BASS = { C: ['C3','G3'], F: ['F3','C4'], G: ['G3','D3'], D: ['D3','A3'] };
-    const BEAT = 60 / 138, LOOP = 64;
+    const BEAT = 60 / 168, LOOP = 128;          // brisker tempo, whole song
     const events = []; { let at = 0; for (const [n, d] of MEL) { events.push({ at, kind: 'mel', n, d }); at += d; }
       CH.forEach((c, bar) => { for (let b = 0; b < 4; b++) events.push({ at: bar * 4 + b, kind: 'bass', n: BASS[c][b % 2] }); });
       for (let b = 0; b < LOOP; b++) events.push({ at: b, kind: 'bell' }); events.sort((x, y) => x.at - y.at); }
@@ -465,11 +420,6 @@
         [F(M.C5), F(M.E5), F(M.G5), 1046.5].forEach(f => tone(f, t + .45, 1.6, 'sawtooth', .08, .04));
         [1046.5, F(M.G5), F(M.E5), F(M.G5), 1046.5].forEach((f, i) => bell(f * 2, t + .5 + i * .09, .12, .8));
         sleigh(t + .4, 24, .06, .35); },
-      /* Ho Ho Ho — original synthesised laugh (formant voice), no robot speech */
-      voice() {
-        if (mode === 2 || !init()) return;
-        duck(2.2); hoLaugh(ac, sfxBus, ac.currentTime + .02);
-      },
     };
     return api;
   })();
@@ -483,24 +433,60 @@
   document.addEventListener('click', e => { if (e.target.closest('button') && e.target.id !== 'mute') SFX.tick(); }, true);
 
   /* ---- Pets & sleigh ---- */
-  const LINES = { santa: ['Ho ho ho!', 'Ho ho ho! Merry Christmas!', 'Been good this year?', 'Ho ho ho! Max one thousand rupees!'],
+  const LINES = { santa: ['Merry Christmas! 🎄', 'Been good this year?', 'Max ₹1,000, remember! 🎁', 'Shhh… it\'s a secret! 🤫', 'Catch me if you can! 🏃'],
                   deer:  ['Jingle! 🔔', 'Hop hop! 🦌', 'Ready to fly!'] };
   let petBusy = {};
   function petClick(who) {
     SFX.unlock(); if (petBusy[who]) return; petBusy[who] = true; setTimeout(() => petBusy[who] = false, 1200);
+    if (who === 'santa') Roam.pause(3000);
     const el = $(who), say = $(who + 'Say'), lines = LINES[who], line = lines[Math.random() * lines.length | 0];
     el.classList.remove('jump', 'talk'); void el.offsetWidth; el.classList.add('jump');
     say.textContent = line; say.classList.add('on'); setTimeout(() => say.classList.remove('on'), 2200);
-    if (who === 'santa') { el.classList.add('talk'); SFX.voice(); }
-    else SFX.bells();
+    SFX.bells();
   }
   function flySleigh(withVoice) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const s = $('sleigh'); s.classList.remove('fly'); void s.offsetWidth; s.classList.add('fly'); SFX.bells();
-    if (withVoice) setTimeout(() => { const el = $('santa'); el.classList.remove('talk'); void el.offsetWidth; el.classList.add('talk', 'jump');
-      $('santaSay').textContent = 'Ho ho ho! Merry Christmas!'; $('santaSay').classList.add('on'); setTimeout(() => $('santaSay').classList.remove('on'), 2600);
-      SFX.voice(); }, 1600);
+    if (withVoice) setTimeout(() => { const el = $('santa'); Roam.pause(3500); el.classList.remove('talk'); void el.offsetWidth; el.classList.add('talk', 'jump');
+      $('santaSay').textContent = 'Merry Christmas! 🎄'; $('santaSay').classList.add('on'); setTimeout(() => $('santaSay').classList.remove('on'), 2600);
+      }, 1600);
   }
+  /* Santa wanders around the screen, avoiding the card */
+  const Roam = (() => {
+    const el = $('santa'); let x = 12, y = 12, timer = null, pausedUntil = 0;
+    const calmMode = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const place = (nx, ny, secs) => {
+      el.style.transition = 'transform ' + secs + 's linear';
+      el.style.transform = 'translate(' + nx + 'px,' + ny + 'px)'; x = nx; y = ny;
+      el.classList.toggle('left', nx > innerWidth / 2);
+    };
+    const pick = () => {
+      const W = innerWidth, H = innerHeight, c = document.querySelector('.card').getBoundingClientRect();
+      const bands = [[8, c.top - 96], [c.bottom + 12, H - 96]].filter(([a, b]) => b - a > 10);   // above / below the card
+      const sides = [[8, c.left - 88], [c.right + 8, W - 88]].filter(([a, b]) => b - a > 10);    // wide screens: beside it
+      const nx = () => 8 + Math.random() * Math.max(10, W - 96);
+      const opts = bands.map(([a, b]) => () => [nx(), a + Math.random() * (b - a)])
+        .concat(sides.map(([a, b]) => () => [a + Math.random() * (b - a), 8 + Math.random() * Math.max(10, H - 104)]));
+      if (!opts.length) return [nx(), 8];
+      return opts[Math.random() * opts.length | 0]();
+    };
+    const step = () => {
+      clearTimeout(timer);
+      if (calmMode()) return;
+      if (Date.now() < pausedUntil) { timer = setTimeout(step, pausedUntil - Date.now()); return; }
+      const [nx, ny] = pick(), dist = Math.hypot(nx - x, ny - y), secs = Math.max(1.2, dist / 75);
+      el.classList.toggle('flip', nx < x); el.classList.add('walking');
+      place(nx, ny, secs);
+      timer = setTimeout(() => { el.classList.remove('walking'); timer = setTimeout(step, 1800 + Math.random() * 3500); }, secs * 1000);
+    };
+    place(12, 12, 0);
+    setTimeout(step, 1500);
+    addEventListener('resize', () => { const nx = Math.min(x, innerWidth - 90), ny = Math.min(y, innerHeight - 96); place(nx, ny, .3); });
+    return { pause(ms) { pausedUntil = Date.now() + ms; el.classList.remove('walking');
+               const r = el.getBoundingClientRect(); el.style.transition = 'none'; el.style.transform = 'translate(' + r.left + 'px,' + r.top + 'px)'; x = r.left; y = r.top;
+               clearTimeout(timer); timer = setTimeout(step, ms); } };
+  })();
+
   setTimeout(function again() { flySleigh(false); setTimeout(again, 35000 + Math.random() * 25000); }, 6000);
 
   /* ================= VISUALS ================= */

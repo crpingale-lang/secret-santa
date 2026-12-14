@@ -191,6 +191,7 @@
   </div>
 
   <div class="msg" id="msg"></div>
+  <button id="bLogout" class="link hidden" onclick="logout()">Not you? Log out</button>
 
   <!-- Organiser panel (only for the admin email) -->
   <div id="admin" class="admin hidden">
@@ -360,6 +361,10 @@
     PREFS.forEach(p => sel.add(new Option(p, p)));
     sel.add(new Option('Other (type your own) ✍️', '__other__'));
     busy('bEmail', false, 'Send OTP');
+    const saved = store.get();
+    if (saved) { sub('Welcome back… 🎄');
+      api('resume', saved).then(r => { if (r.ok) enter(r); else { store.del(); sub('Enter your email to get started'); } })
+        .catch(() => sub('Enter your email to get started')); }
   }).catch(e => { $('bEmail').textContent = 'Unavailable'; say('Could not reach the server. Please refresh in a minute. (' + e.message + ')'); });
   function toggleOther() {
     const isOther = $('fPref').value === '__other__';
@@ -387,10 +392,25 @@
     api('verifyOtp', EMAIL, code).then(r => {
       busy('bOtp', false, 'Verify');
       if (!r.ok) return say(r.msg);
-      TOKEN = r.token; say('✅ Email verified', true); SFX.chime();
-      route(r);
-      if (r.isAdmin) { $('admin').classList.remove('hidden'); loadStatus(); }
+      say('✅ Email verified', true); SFX.chime();
+      enter(r);
     }).catch(fail('bOtp', 'Verify'));
+  }
+
+  // ---------- session: stay logged in on this device ----------
+  const store = { get: () => { try { return localStorage.getItem('ssTok'); } catch (e) { return null; } },
+                  set: t => { try { localStorage.setItem('ssTok', t); } catch (e) {} },
+                  del: () => { try { localStorage.removeItem('ssTok'); } catch (e) {} } };
+  function enter(r) {
+    TOKEN = r.token; store.set(TOKEN); EMAIL = r.email || EMAIL;
+    $('bLogout').classList.remove('hidden');
+    route(r);
+    if (r.isAdmin) { $('admin').classList.remove('hidden'); loadStatus(); }
+  }
+  function logout() {
+    api('logout', TOKEN).catch(() => {}); store.del(); TOKEN = ''; ST = null;
+    $('admin').classList.add('hidden'); $('bLogout').classList.add('hidden');
+    $('email').value = ''; toEmail();
   }
 
   function route(s) {

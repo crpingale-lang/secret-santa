@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🎅 Office Secret Santa 2026</title>
+<meta name="robots" content="noindex">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; font-family: -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+         background: radial-gradient(circle at 50% 0%, #b3202a 0%, #6d0f16 70%); color: #fff;
+         display: flex; align-items: center; justify-content: center; padding: 20px; overflow-x: hidden; }
+  .snow { position: fixed; inset: 0; pointer-events: none; background-image:
+          radial-gradient(2px 2px at 20px 30px, #fff8, transparent), radial-gradient(2px 2px at 140px 80px, #fff6, transparent),
+          radial-gradient(1.5px 1.5px at 80px 160px, #fff7, transparent), radial-gradient(2px 2px at 220px 120px, #fff5, transparent);
+          background-size: 260px 200px; animation: fall 12s linear infinite; }
+  @keyframes fall { to { background-position: 0 600px; } }
+  .card { position: relative; width: 100%; max-width: 440px; background: #fffdf8; color: #2b2b2b; border-radius: 18px;
+          padding: 28px 24px; box-shadow: 0 20px 50px #0006; text-align: center; }
+  h1 { margin: 0 0 4px; font-size: 24px; color: #b3202a; }
+  .sub { margin: 0 0 20px; font-size: 14px; color: #666; }
+  label { display: block; text-align: left; font-size: 13px; font-weight: 700; color: #444; margin: 4px 0 6px; }
+  label small { font-weight: 400; color: #888; }
+  input, select, textarea { width: 100%; padding: 12px 14px; font-size: 16px; border: 1.5px solid #ddd; border-radius: 10px;
+          margin-bottom: 12px; outline: none; font-family: inherit; background: #fff; color: #222; }
+  textarea { resize: vertical; min-height: 64px; }
+  input:focus, select:focus, textarea:focus { border-color: #1f7a3f; }
+  input.otp { letter-spacing: 8px; text-align: center; font-size: 22px; font-weight: 700; }
+  button { width: 100%; padding: 14px; font-size: 16px; font-weight: 700; border: 0; border-radius: 10px;
+           background: #1f7a3f; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .55; cursor: wait; }
+  .link { background: none; color: #1f7a3f; font-weight: 600; font-size: 14px; padding: 10px; }
+  .msg { min-height: 20px; font-size: 14px; margin-top: 12px; }
+  .err { color: #b3202a; } .ok { color: #1f7a3f; }
+  .hidden { display: none !important; }
+  .note { font-size: 13px; color: #777; margin: 12px 0 0; }
+  .big { font-size: 46px; margin: 6px 0; }
+
+  .scene { width: 110px; height: 110px; margin: 30px auto 34px; perspective: 600px; }
+  .cube { width: 100%; height: 100%; position: relative; transform-style: preserve-3d; transform: rotateX(-25deg) rotateY(-35deg); }
+  .cube.rolling { animation: roll 2.4s cubic-bezier(.2,.7,.3,1) forwards; }
+  @keyframes roll { 0% { transform: rotateX(-25deg) rotateY(-35deg); } 100% { transform: rotateX(1060deg) rotateY(1420deg) rotateZ(360deg); } }
+  .face { position: absolute; width: 110px; height: 110px; background: #fff; border: 2px solid #e5e5e5; border-radius: 16px;
+          display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 14px; box-shadow: inset 0 0 12px #0001; }
+  .face i { width: 18px; height: 18px; border-radius: 50%; background: #b3202a; place-self: center; }
+  .f1 { transform: rotateY(0deg) translateZ(55px); }   .f2 { transform: rotateY(90deg) translateZ(55px); }
+  .f3 { transform: rotateY(180deg) translateZ(55px); } .f4 { transform: rotateY(-90deg) translateZ(55px); }
+  .f5 { transform: rotateX(90deg) translateZ(55px); }  .f6 { transform: rotateX(-90deg) translateZ(55px); }
+
+  .reveal { animation: pop .6s ease-out; }
+  @keyframes pop { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .label { font-size: 13px; text-transform: uppercase; letter-spacing: 1.5px; color: #888; margin-top: 4px; }
+  .who { font-size: 30px; font-weight: 800; color: #b3202a; margin: 6px 0 18px; word-break: break-word; }
+  .box { text-align: left; background: #f6f1e7; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
+  .box b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #1f7a3f; margin-bottom: 4px; }
+  .box div { white-space: pre-wrap; word-break: break-word; }
+  .budget { display: inline-block; background: #1f7a3f; color: #fff; border-radius: 20px; padding: 6px 14px; font-size: 13px; font-weight: 700; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="snow"></div>
+<div class="card">
+  <h1>🎅 <span id="evName">Office Secret Santa 2026</span></h1>
+  <p class="sub" id="sub">Enter your email to get started</p>
+
+  <!-- 1. Email -->
+  <div id="sEmail">
+    <input id="email" type="email" placeholder="you@gmail.com" autocomplete="email">
+    <button id="bEmail" onclick="sendOtp()" disabled>Loading…</button>
+    <p class="note">Any personal email works. We'll send a 6-digit code to verify it.</p>
+  </div>
+
+  <!-- 2. OTP -->
+  <div id="sOtp" class="hidden">
+    <input id="otp" class="otp" inputmode="numeric" maxlength="6" placeholder="••••••" autocomplete="one-time-code">
+    <button id="bOtp" onclick="verify()">Verify</button>
+    <button class="link" onclick="toEmail()">← Change email / resend code</button>
+  </div>
+
+  <!-- 3. Registration -->
+  <div id="sReg" class="hidden" style="text-align:left">
+    <label>Your full name</label>
+    <input id="fName" maxlength="80" placeholder="e.g. Priya Sharma">
+    <label>What kind of gift would you like? <small>(max <span id="evBudget">Rs 1,000</span>)</small></label>
+    <select id="fPref" onchange="toggleOther()"></select>
+    <input id="fOther" class="hidden" maxlength="150" placeholder="Type your own gift idea">
+    <label>Any specifics? <small>(optional — sizes, colours, brands, hobbies)</small></label>
+    <textarea id="fDetails" maxlength="300"></textarea>
+    <label>Anything to avoid? <small>(optional — allergies, dislikes, already have)</small></label>
+    <textarea id="fAvoid" maxlength="300"></textarea>
+    <button id="bReg" onclick="saveReg()">Save my wish 🎁</button>
+  </div>
+
+  <!-- 4. Registered, waiting -->
+  <div id="sDone" class="hidden">
+    <div class="big">🎁</div>
+    <p id="doneText"></p>
+    <div class="box"><b>Your wish</b><div id="myWish"></div></div>
+    <button id="bEdit" class="link" onclick="editReg()">✏️ Edit my answers</button>
+  </div>
+
+  <!-- 5. Closed / not in draw -->
+  <div id="sInfo" class="hidden"><div class="big" id="infoIcon">⏳</div><p id="infoText"></p></div>
+
+  <!-- 6. Dice -->
+  <div id="sDice" class="hidden">
+    <div class="scene"><div class="cube" id="cube">
+      <div class="face f1"><i style="grid-area:2/2"></i></div>
+      <div class="face f2"><i style="grid-area:1/1"></i><i style="grid-area:3/3"></i></div>
+      <div class="face f3"><i style="grid-area:1/1"></i><i style="grid-area:2/2"></i><i style="grid-area:3/3"></i></div>
+      <div class="face f4"><i style="grid-area:1/1"></i><i style="grid-area:1/3"></i><i style="grid-area:3/1"></i><i style="grid-area:3/3"></i></div>
+      <div class="face f5"><i style="grid-area:1/1"></i><i style="grid-area:1/3"></i><i style="grid-area:2/2"></i><i style="grid-area:3/1"></i><i style="grid-area:3/3"></i></div>
+      <div class="face f6"><i style="grid-area:1/1"></i><i style="grid-area:2/1"></i><i style="grid-area:3/1"></i><i style="grid-area:1/3"></i><i style="grid-area:2/3"></i><i style="grid-area:3/3"></i></div>
+    </div></div>
+    <button id="bDice" onclick="roll()">🎲 Roll the dice</button>
+  </div>
+
+  <!-- 7. Reveal -->
+  <div id="sReveal" class="hidden reveal">
+    <div class="label">You are Secret Santa for</div>
+    <div class="who" id="rName"></div>
+    <div class="box"><b>🎁 Gift preference</b><div id="rPref"></div></div>
+    <div class="box" id="rDetailsBox"><b>✨ Specifics</b><div id="rDetails"></div></div>
+    <div class="box" id="rAvoidBox"><b>🚫 Please avoid</b><div id="rAvoid"></div></div>
+    <div class="budget">Budget: max <span id="rBudget"></span></div>
+    <p class="note">🤫 Keep it secret! You can log in again anytime to see this.</p>
+  </div>
+
+  <div class="msg" id="msg"></div>
+</div>
+
+<script>
+  const API = 'https://script.google.com/macros/s/AKfycbxWY8C1NjZHGZOwgth_Vy2bQJJNticzKIZhdWsK6ZSrIR5dKEzpiDNOfOMALTHU2pJn/exec';
+  let PREFS = [], EMAIL = '', TOKEN = '', ST = null;
+  // POST as text/plain (no CORS preflight) and never send cookies -> avoids Google's multi-account bug
+  function api(action, ...args) {
+    return fetch(API, { method: 'POST', credentials: 'omit', redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, args }) })
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  }
+  const $ = id => document.getElementById(id);
+  const SCREENS = ['sEmail','sOtp','sReg','sDone','sInfo','sDice','sReveal'];
+  const show = id => SCREENS.forEach(s => $(s).classList.toggle('hidden', s !== id));
+  const say = (t, ok) => { $('msg').textContent = t || ''; $('msg').className = 'msg ' + (ok ? 'ok' : 'err'); };
+  const sub = t => $('sub').textContent = t;
+  const busy = (b, on, label) => { $(b).disabled = on; if (label) $(b).textContent = label; };
+  const fail = (b, label) => e => { busy(b, false, label); say('Something went wrong: ' + (e && e.message || e)); };
+
+  // Load config, then build dropdown
+  api('config').then(c => {
+    PREFS = c.prefOptions || [];
+    $('evName').textContent = c.eventName; $('evBudget').textContent = c.budget; document.title = '🎅 ' + c.eventName;
+    const sel = $('fPref');
+    sel.add(new Option('— Choose one —', ''));
+    PREFS.forEach(p => sel.add(new Option(p, p)));
+    sel.add(new Option('Other (type your own) ✍️', '__other__'));
+    busy('bEmail', false, 'Send OTP');
+  }).catch(e => { $('bEmail').textContent = 'Unavailable'; say('Could not reach the server. Please refresh in a minute. (' + e.message + ')'); });
+  function toggleOther() {
+    const isOther = $('fPref').value === '__other__';
+    $('fOther').classList.toggle('hidden', !isOther);
+    if (isOther) $('fOther').focus();
+  }
+
+  function toEmail() { show('sEmail'); $('otp').value = ''; sub('Enter your email to get started'); say(''); }
+
+  function sendOtp() {
+    EMAIL = $('email').value.trim();
+    if (!EMAIL) return say('Please enter your email.');
+    busy('bEmail', true, 'Sending…'); say('');
+    api('requestOtp', EMAIL).then(r => {
+      busy('bEmail', false, 'Send OTP');
+      if (!r.ok) return say(r.msg);
+      show('sOtp'); sub('Enter the 6-digit code sent to your email'); say(r.msg, true); $('otp').focus();
+    }).catch(fail('bEmail', 'Send OTP'));
+  }
+
+  function verify() {
+    const code = $('otp').value.trim();
+    if (!/^\d{6}$/.test(code)) return say('Enter the 6-digit code.');
+    busy('bOtp', true, 'Checking…');
+    api('verifyOtp', EMAIL, code).then(r => {
+      busy('bOtp', false, 'Verify');
+      if (!r.ok) return say(r.msg);
+      TOKEN = r.token; say('✅ Email verified', true);
+      route(r);
+    }).catch(fail('bOtp', 'Verify'));
+  }
+
+  function route(s) {
+    ST = s;
+    const first = s.profile ? s.profile.name.split(' ')[0] : '';
+    if (s.phase === 'REGISTRATION') {
+      if (s.registered) return showDone();
+      sub('Tell your Secret Santa what you\'d like');
+      return show('sReg');
+    }
+    if (s.phase === 'CLOSED') {
+      sub('Hi ' + first + '!');
+      $('infoIcon').textContent = '⏳';
+      $('infoText').textContent = 'Registration is closed. The draw is coming soon — use this same link to roll the dice once the organiser announces it.';
+      return show('sInfo');
+    }
+    // DRAWN
+    if (!s.inDraw) {
+      $('infoIcon').textContent = '🙁';
+      $('infoText').textContent = 'You\'re not part of this draw. Please contact the organiser.';
+      return show('sInfo');
+    }
+    sub('Hi ' + first + '! ' + (s.rolled ? 'Welcome back.' : 'Ready? Roll the dice!'));
+    $('bDice').textContent = s.rolled ? '👀 Show my match again' : '🎲 Roll the dice';
+    show('sDice');
+  }
+
+  function showDone() {
+    const p = ST.profile;
+    sub('You\'re in, ' + p.name.split(' ')[0] + '! 🎉');
+    $('doneText').textContent = 'You\'re registered. When the organiser runs the draw, open this same link, log in again and roll the dice to see who you\'re gifting.';
+    $('myWish').textContent = p.pref + (p.details ? '\n✨ ' + p.details : '') + (p.avoid ? '\n🚫 ' + p.avoid : '');
+    show('sDone');
+  }
+
+  function editReg() {
+    const p = ST.profile;
+    $('fName').value = p.name;
+    if (PREFS.indexOf(p.pref) >= 0) { $('fPref').value = p.pref; $('fOther').value = ''; }
+    else { $('fPref').value = '__other__'; $('fOther').value = p.pref; }
+    toggleOther();
+    $('fDetails').value = p.details; $('fAvoid').value = p.avoid;
+    $('bReg').textContent = 'Update my wish 🎁';
+    sub('Edit your answers'); say(''); show('sReg');
+  }
+
+  function saveReg() {
+    const data = { name: $('fName').value, pref: $('fPref').value, other: $('fOther').value,
+                   details: $('fDetails').value, avoid: $('fAvoid').value };
+    if (!data.name.trim()) return say('Please enter your name.');
+    if (!data.pref) return say('Please choose a gift preference.');
+    if (data.pref === '__other__' && !data.other.trim()) return say('Please type your gift idea.');
+    const label = $('bReg').textContent;
+    busy('bReg', true, 'Saving…');
+    api('saveRegistration', TOKEN, data).then(r => {
+      busy('bReg', false, label);
+      if (!r.ok) return say(r.msg);
+      say('Saved ✅', true); ST = r; showDone();
+    }).catch(fail('bReg', label));
+  }
+
+  function roll() {
+    const label = $('bDice').textContent;
+    busy('bDice', true, 'Rolling…'); say('');
+    const cube = $('cube'); cube.classList.remove('rolling'); void cube.offsetWidth; cube.classList.add('rolling');
+    const t0 = Date.now();
+    api('rollDice', TOKEN).then(r => {
+      if (!r.ok) { busy('bDice', false, label); return say(r.msg); }
+      setTimeout(() => reveal(r), Math.max(0, 2500 - (Date.now() - t0)));
+    }).catch(fail('bDice', label));
+  }
+
+  function reveal(r) {
+    $('rName').textContent = r.receiverName;
+    $('rPref').textContent = r.pref;
+    $('rDetails').textContent = r.details; $('rDetailsBox').classList.toggle('hidden', !r.details);
+    $('rAvoid').textContent = r.avoid;     $('rAvoidBox').classList.toggle('hidden', !r.avoid);
+    $('rBudget').textContent = r.budget;
+    sub('🎉 Ho ho ho, ' + r.giverName.split(' ')[0] + '!');
+    show('sReveal'); say('');
+  }
+
+  $('email').addEventListener('keydown', e => e.key === 'Enter' && sendOtp());
+  $('otp').addEventListener('keydown', e => e.key === 'Enter' && verify());
+</script>
+</body>
+</html>

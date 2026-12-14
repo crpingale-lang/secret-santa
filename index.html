@@ -362,9 +362,10 @@
     sel.add(new Option('Other (type your own) ✍️', '__other__'));
     busy('bEmail', false, 'Send OTP');
     const saved = store.get();
-    if (saved) { sub('Welcome back… 🎄');
-      api('resume', saved).then(r => { if (r.ok) enter(r); else { store.del(); sub('Enter your email to get started'); } })
-        .catch(() => sub('Enter your email to get started')); }
+    if (saved) { sub('Welcome back… 🎄'); busy('bEmail', true, 'Checking login…');
+      const done = () => busy('bEmail', false, 'Send OTP');
+      api('resume', saved).then(r => { done(); if (r.ok) enter(r); else { store.del(); sub('Enter your email to get started'); } })
+        .catch(() => { done(); sub('Enter your email to get started'); }); }
   }).catch(e => { $('bEmail').textContent = 'Unavailable'; say('Could not reach the server. Please refresh in a minute. (' + e.message + ')'); });
   function toggleOther() {
     const isOther = $('fPref').value === '__other__';
@@ -375,11 +376,13 @@
   function toEmail() { show('sEmail'); $('otp').value = ''; sub('Enter your email to get started'); say(''); }
 
   function sendOtp() {
+    if (TOKEN && ST) return route(ST);            // already logged in
     EMAIL = $('email').value.trim();
     if (!EMAIL) return say('Please enter your email.');
     busy('bEmail', true, 'Sending…'); say('');
     api('requestOtp', EMAIL).then(r => {
       busy('bEmail', false, 'Send OTP');
+      if (TOKEN && ST) return route(ST);          // logged in meanwhile → ignore late OTP response
       if (!r.ok) return say(r.msg);
       SFX.whoosh(); show('sOtp'); sub('Enter the 6-digit code sent to your email'); say(r.msg, true); $('otp').focus();
     }).catch(fail('bEmail', 'Send OTP'));

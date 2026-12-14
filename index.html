@@ -319,6 +319,64 @@
   }
   const $ = id => document.getElementById(id);
 
+  // Jolly "Ho! Ho! Ho!" — formant-synthesised human-like laugh (no speech engine, no audio files).
+  // hoLaugh(ctx, destination, startTime, {pitch}) → returns duration in seconds
+  function hoLaugh(ac, dest, t0, opt) {
+    opt = opt || {};
+    const base = opt.pitch || 98;                         // deep male voice
+    const n = 3, gap = 0.34, dur = 0.27;
+    // noise buffer
+    const nb = ac.createBuffer(1, ac.sampleRate * 1, ac.sampleRate), nd = nb.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    // room: short warm reverb
+    const ir = ac.createBuffer(2, ac.sampleRate * 1.1, ac.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3.2) * 0.6; }
+    const verb = ac.createConvolver(); verb.buffer = ir;
+    const wet = ac.createGain(); wet.gain.value = 0.22; verb.connect(wet); wet.connect(dest);
+    const out = ac.createGain(); out.gain.value = 1.0; out.connect(dest); out.connect(verb);
+    // chest warmth + de-harsh
+    const chest = ac.createBiquadFilter(); chest.type = 'lowshelf'; chest.frequency.value = 180; chest.gain.value = 6;
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200; lp.Q.value = 0.5;
+    chest.connect(lp); lp.connect(out);
+  
+    for (let k = 0; k < n; k++) {
+      const t = t0 + k * gap, f0 = base * (1.12 - k * 0.07);   // each "ho" a little lower
+      // --- voiced source: sawtooth + vibrato + slight pitch drop
+      const src = ac.createOscillator(); src.type = 'sawtooth';
+      src.frequency.setValueAtTime(f0 * 1.06, t);
+      src.frequency.exponentialRampToValueAtTime(f0, t + 0.07);
+      src.frequency.exponentialRampToValueAtTime(f0 * 0.86, t + dur);
+      const vib = ac.createOscillator(), vibG = ac.createGain(); vib.frequency.value = 5.8; vibG.gain.value = f0 * 0.025;
+      vib.connect(vibG); vibG.connect(src.frequency);
+      const vEnv = ac.createGain(); vEnv.gain.setValueAtTime(0.0001, t);
+      vEnv.gain.setValueAtTime(0.0001, t + 0.045);                 // "h" first, voice after
+      vEnv.gain.exponentialRampToValueAtTime(0.9, t + 0.085);
+      vEnv.gain.setValueAtTime(0.9, t + dur - 0.08);
+      vEnv.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.04);
+      src.connect(vEnv);
+      // --- breathy "h" + breath through the voice
+      const ns = ac.createBufferSource(); ns.buffer = nb; ns.loop = true;
+      const nEnv = ac.createGain(); nEnv.gain.setValueAtTime(0.0001, t);
+      nEnv.gain.exponentialRampToValueAtTime(0.55, t + 0.02);
+      nEnv.gain.exponentialRampToValueAtTime(0.06, t + 0.09);
+      nEnv.gain.setValueAtTime(0.06, t + dur - 0.06);
+      nEnv.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.03);
+      ns.connect(nEnv);
+      // --- "OH" vowel formants (gliding slightly toward "oo")
+      const F = [[520, 450, 7, 1.0], [880, 780, 9, 0.55], [2500, 2400, 12, 0.14], [3300, 3200, 14, 0.06]];
+      F.forEach(([a, b, q, g]) => {
+        const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q;
+        bp.frequency.setValueAtTime(a, t); bp.frequency.linearRampToValueAtTime(b, t + dur);
+        const gg = ac.createGain(); gg.gain.value = g * 2.2;
+        vEnv.connect(bp); nEnv.connect(bp); bp.connect(gg); gg.connect(chest);
+      });
+      src.start(t); src.stop(t + dur + 0.1); vib.start(t); vib.stop(t + dur + 0.1);
+      ns.start(t, Math.random() * 0.5); ns.stop(t + dur + 0.1);
+    }
+    return (n - 1) * gap + dur + 0.5;
+  }
+
   /* ================= SOUND (Web Audio, synthesised — no files) =================
      Two buses: effects (loud) and music (soft, ducks under effects). Mode: 0 all on, 1 effects only, 2 off. */
   const SFX = (() => {
@@ -407,19 +465,10 @@
         [F(M.C5), F(M.E5), F(M.G5), 1046.5].forEach(f => tone(f, t + .45, 1.6, 'sawtooth', .08, .04));
         [1046.5, F(M.G5), F(M.E5), F(M.G5), 1046.5].forEach((f, i) => bell(f * 2, t + .5 + i * .09, .12, .8));
         sleigh(t + .4, 24, .06, .35); },
-      /* Ho Ho Ho — device voice, deep and slow; synth fallback if no speech engine */
-      voice(text) {
-        if (mode === 2) return;
-        init(); duck(2.5);
-        if ('speechSynthesis' in window) {
-          const u = new SpeechSynthesisUtterance(text); u.pitch = .2; u.rate = .78; u.volume = 1;
-          const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
-          u.voice = vs.find(v => /male|daniel|david|fred|google uk english male|rishi/i.test(v.name)) || vs[0] || null;
-          speechSynthesis.cancel(); speechSynthesis.speak(u);
-        } else if (ac) { const t = ac.currentTime;
-          [0, .38, .76].forEach(d => { const o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
-            o.type = 'sawtooth'; o.frequency.setValueAtTime(120, t + d); o.frequency.exponentialRampToValueAtTime(90, t + d + .3);
-            f.type = 'bandpass'; f.frequency.value = 550; f.Q.value = 4; env(g, t + d, .03, .6, .28); o.connect(f); f.connect(g); g.connect(sfxBus); o.start(t + d); o.stop(t + d + .4); }); }
+      /* Ho Ho Ho — original synthesised laugh (formant voice), no robot speech */
+      voice() {
+        if (mode === 2 || !init()) return;
+        duck(2.2); hoLaugh(ac, sfxBus, ac.currentTime + .02);
       },
     };
     return api;
@@ -432,7 +481,6 @@
       if (SFX.mode === 0) SFX.startMusic(); if (e.target.closest && !e.target.closest('button,.pet,input,select,textarea')) SFX.bells(); } };
   ['pointerdown', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, wake, { capture: true, passive: true }));
   document.addEventListener('click', e => { if (e.target.closest('button') && e.target.id !== 'mute') SFX.tick(); }, true);
-  if ('speechSynthesis' in window) speechSynthesis.getVoices();   // warm up voice list
 
   /* ---- Pets & sleigh ---- */
   const LINES = { santa: ['Ho ho ho!', 'Ho ho ho! Merry Christmas!', 'Been good this year?', 'Ho ho ho! Max one thousand rupees!'],
@@ -443,7 +491,7 @@
     const el = $(who), say = $(who + 'Say'), lines = LINES[who], line = lines[Math.random() * lines.length | 0];
     el.classList.remove('jump', 'talk'); void el.offsetWidth; el.classList.add('jump');
     say.textContent = line; say.classList.add('on'); setTimeout(() => say.classList.remove('on'), 2200);
-    if (who === 'santa') { el.classList.add('talk'); SFX.voice(line.replace(/[^\w\s!?,.]/g, '').replace('one thousand rupees', 'one thousand rupees')); }
+    if (who === 'santa') { el.classList.add('talk'); SFX.voice(); }
     else SFX.bells();
   }
   function flySleigh(withVoice) {
@@ -451,7 +499,7 @@
     const s = $('sleigh'); s.classList.remove('fly'); void s.offsetWidth; s.classList.add('fly'); SFX.bells();
     if (withVoice) setTimeout(() => { const el = $('santa'); el.classList.remove('talk'); void el.offsetWidth; el.classList.add('talk', 'jump');
       $('santaSay').textContent = 'Ho ho ho! Merry Christmas!'; $('santaSay').classList.add('on'); setTimeout(() => $('santaSay').classList.remove('on'), 2600);
-      SFX.voice('Ho ho ho! Merry Christmas!'); }, 1600);
+      SFX.voice(); }, 1600);
   }
   setTimeout(function again() { flySleigh(false); setTimeout(again, 35000 + Math.random() * 25000); }, 6000);
 
